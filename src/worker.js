@@ -4,20 +4,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // worker.js
 var SHEET_ID = "1v7q69K_hxSbpJ-XZOkpn5u6c2zbhyBL_S2Zbm3fThLQ";
 var defaultRecords = [
-  { date: "09/14/26", name: "Jessica Vizents", email: "jvizents@oxnardsd.org", phone: "\u2014", apptDate: "09/16/26", apptTime: "6:00 pm", district: "Oxnard School District", total: "\u2014", status: "completed" },
-  { date: "09/16/26", name: "Heather English", email: "eheather297@gmail.com", phone: "\u2014", apptDate: "09/30/26", apptTime: "6:00 pm", district: "Selma USD", total: "\u2014", status: "completed" },
-  { date: "09/16/26", name: "Michelle Salluzzo", email: "msalluzz@yccd.edu", phone: "\u2014", apptDate: "09/28/26", apptTime: "4:00 pm", district: "YCCD", total: "\u2014", status: "completed" },
   { date: "09/16/26", name: "Sarah Wiseman", email: "sarahwiseman601@gmail.com", phone: "\u2014", apptDate: "10/14/26", apptTime: "5:00 pm", district: "Chino Valley USD", total: "\u2014", status: "confirmed" },
-  { date: "09/18/26", name: "Thoa Nguyen", email: "ttnguyen@wsdk8.us", phone: "\u2014", apptDate: "09/25/26", apptTime: "5:00 pm", district: "Westminster School District", total: "5", status: "completed" },
-  { date: "09/21/26", name: "Kelly Aky\xFCz", email: "kellyakyuz@gmail.com", phone: "\u2014", apptDate: "09/25/26", apptTime: "3:30 pm", district: "RJUHSD", total: "\u2014", status: "completed" },
-  { date: "09/24/26", name: "Renee Provencio", email: "rprovencio@oxnardsd.org", phone: "\u2014", apptDate: "09/28/26", apptTime: "5:30 pm", district: "Oxnard School District", total: "\u2014", status: "completed" },
-  { date: "09/25/26", name: "Tara Ontiveros", email: "ontiveros_tara@sccollege.edu", phone: "\u2014", apptDate: "09/30/26", apptTime: "1:30 pm", district: "RSCCD", total: "3", status: "completed" },
   { date: "10/09/26", name: "Coral Dunn-Morley", email: "cdunn-morley@musd.org", phone: "\u2014", apptDate: "10/12/26", apptTime: "3:00 pm", district: "Milpitas USD", total: "\u2014", status: "confirmed" },
   { date: "10/09/26", name: "Jillian Valdez", email: "jillianvaldez84@gmail.com", phone: "\u2014", apptDate: "10/14/26", apptTime: "7:00 pm", district: "Milpitas USD", total: "\u2014", status: "confirmed" },
   { date: "10/09/26", name: "Gabriela Prado", email: "gprado@musd.org", phone: "\u2014", apptDate: "10/16/26", apptTime: "3:30 pm", district: "Milpitas USD", total: "\u2014", status: "confirmed" },
   { date: "10/09/26", name: "Thao Tran", email: "ttran@musd.org", phone: "\u2014", apptDate: "10/19/26", apptTime: "12:00 pm", district: "Milpitas USD", total: "\u2014", status: "confirmed" },
   { date: "10/09/26", name: "Aarti Contractor", email: "acontractor@musd.org", phone: "\u2014", apptDate: "10/28/26", apptTime: "3:00 pm", district: "Milpitas USD", total: "5", status: "confirmed" }
 ];
+function isActiveAppointment(record) {
+  return record && String(record.status ?? "").trim().toLowerCase() !== "completed";
+}
 var memoryLeads = [...defaultRecords];
 var lastSheetCheck = 0;
 async function syncWithGoogleSheet() {
@@ -33,7 +29,7 @@ async function syncWithGoogleSheet() {
     const text = await res.text();
     if (!text || text.trim().length === 0) return null;
     const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (lines.length < 2) return null;
+    if (lines.length === 0) return null;
     const firstLineLower = lines[0].toLowerCase();
     const hasHeader = firstLineLower.includes("name") || firstLineLower.includes("email") || firstLineLower.includes("district");
     const startIndex = hasHeader ? 1 : 0;
@@ -65,15 +61,12 @@ async function syncWithGoogleSheet() {
       const apptTime = cols[5] || "\u2014";
       const district = cols[6] || "School District";
       const total = cols[7] || "\u2014";
-      const isUpcoming = apptDate.startsWith("10/") && !["10/01", "10/02", "10/03", "10/04", "10/05", "10/06", "10/07", "10/08", "10/09", "10/10"].some((d) => apptDate.startsWith(d));
-      const status = isUpcoming ? "confirmed" : "completed";
+      const status = String(cols[8] || "").trim().toLowerCase() || "unknown";
       parsed.push({ date, name, email, phone, apptDate, apptTime, district, total, status });
     }
-    if (parsed.length > 0) {
-      memoryLeads = parsed;
-      return parsed;
-    }
-    return null;
+    if (parsed.length === 0 && !(hasHeader && lines.length === 1)) return null;
+    memoryLeads = parsed;
+    return parsed;
   } catch (e) {
     console.error("Sheet fetch error:", e);
     return null;
@@ -240,8 +233,7 @@ var HTML_CONTENT = `<!DOCTYPE html>
               class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 outline-none focus:border-brand-500 font-medium shadow-sm"
             >
               <option value="all">All Statuses</option>
-              <option value="confirmed">Upcoming / Confirmed</option>
-              <option value="completed">Completed</option>
+              <option value="confirmed">Confirmed</option>
             </select>
 
             <!-- District Filter -->
@@ -281,11 +273,10 @@ var HTML_CONTENT = `<!DOCTYPE html>
 
       <!-- Table Footer Summary -->
       <div class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-2">
-        <span id="footer-count-text">Showing 13 appointments</span>
+        <span id="footer-count-text"></span>
         <div class="flex items-center space-x-4">
-          <span>Upcoming: <strong class="text-emerald-600 dark:text-emerald-400 font-mono" id="stat-upcoming">6</strong></span>
-          <span>Completed: <strong class="text-blue-600 dark:text-blue-400 font-mono" id="stat-completed">7</strong></span>
-          <span>Total Units: <strong class="text-purple-600 dark:text-purple-400 font-mono" id="stat-units">13</strong></span>
+          <span>Confirmed: <strong class="text-emerald-600 dark:text-emerald-400 font-mono" id="stat-upcoming">6</strong></span>
+          <span>Total Units: <strong class="text-purple-600 dark:text-purple-400 font-mono" id="stat-units">0</strong></span>
         </div>
       </div>
 
@@ -299,14 +290,7 @@ var HTML_CONTENT = `<!DOCTYPE html>
   <script>
     // Initial Fallback Records (your exact rows)
     const defaultRecords = [
-      { date: '09/14/26', name: 'Jessica Vizents', email: 'jvizents@oxnardsd.org', phone: '\u2014', apptDate: '09/16/26', apptTime: '6:00 pm', district: 'Oxnard School District', total: '\u2014', status: 'completed' },
-      { date: '09/16/26', name: 'Heather English', email: 'eheather297@gmail.com', phone: '\u2014', apptDate: '09/30/26', apptTime: '6:00 pm', district: 'Selma USD', total: '\u2014', status: 'completed' },
-      { date: '09/16/26', name: 'Michelle Salluzzo', email: 'msalluzz@yccd.edu', phone: '\u2014', apptDate: '09/28/26', apptTime: '4:00 pm', district: 'YCCD', total: '\u2014', status: 'completed' },
       { date: '09/16/26', name: 'Sarah Wiseman', email: 'sarahwiseman601@gmail.com', phone: '\u2014', apptDate: '10/14/26', apptTime: '5:00 pm', district: 'Chino Valley USD', total: '\u2014', status: 'confirmed' },
-      { date: '09/18/26', name: 'Thoa Nguyen', email: 'ttnguyen@wsdk8.us', phone: '\u2014', apptDate: '09/25/26', apptTime: '5:00 pm', district: 'Westminster School District', total: '5', status: 'completed' },
-      { date: '09/21/26', name: 'Kelly Aky\xFCz', email: 'kellyakyuz@gmail.com', phone: '\u2014', apptDate: '09/25/26', apptTime: '3:30 pm', district: 'RJUHSD', total: '\u2014', status: 'completed' },
-      { date: '09/24/26', name: 'Renee Provencio', email: 'rprovencio@oxnardsd.org', phone: '\u2014', apptDate: '09/28/26', apptTime: '5:30 pm', district: 'Oxnard School District', total: '\u2014', status: 'completed' },
-      { date: '09/25/26', name: 'Tara Ontiveros', email: 'ontiveros_tara@sccollege.edu', phone: '\u2014', apptDate: '09/30/26', apptTime: '1:30 pm', district: 'RSCCD', total: '3', status: 'completed' },
       { date: '10/09/26', name: 'Coral Dunn-Morley', email: 'cdunn-morley@musd.org', phone: '\u2014', apptDate: '10/12/26', apptTime: '3:00 pm', district: 'Milpitas USD', total: '\u2014', status: 'confirmed' },
       { date: '10/09/26', name: 'Jillian Valdez', email: 'jillianvaldez84@gmail.com', phone: '\u2014', apptDate: '10/14/26', apptTime: '7:00 pm', district: 'Milpitas USD', total: '\u2014', status: 'confirmed' },
       { date: '10/09/26', name: 'Gabriela Prado', email: 'gprado@musd.org', phone: '\u2014', apptDate: '10/16/26', apptTime: '3:30 pm', district: 'Milpitas USD', total: '\u2014', status: 'confirmed' },
@@ -314,7 +298,8 @@ var HTML_CONTENT = `<!DOCTYPE html>
       { date: '10/09/26', name: 'Aarti Contractor', email: 'acontractor@musd.org', phone: '\u2014', apptDate: '10/28/26', apptTime: '3:00 pm', district: 'Milpitas USD', total: '5', status: 'confirmed' }
     ];
 
-    let currentRecords = JSON.parse(localStorage.getItem('leadcubator_clean_table') || 'null') || defaultRecords;
+    const activeAppointments = records => records.filter(record => record && String(record.status ?? '').trim().toLowerCase() !== 'completed');
+    let currentRecords = activeAppointments(JSON.parse(localStorage.getItem('leadcubator_clean_table') || 'null') || defaultRecords);
     let currentLanguage = 'en';
 
     const translations = {
@@ -389,7 +374,6 @@ var HTML_CONTENT = `<!DOCTYPE html>
 
       // Stats
       const upcoming = currentRecords.filter(r => r.status === 'confirmed').length;
-      const completed = currentRecords.filter(r => r.status === 'completed').length;
       const units = currentRecords.reduce((acc, r) => acc + (parseFloat(r.total) || 0), 0);
       document.getElementById('stat-upcoming').innerText = upcoming;
       document.getElementById('stat-completed').innerText = completed;
@@ -408,7 +392,7 @@ var HTML_CONTENT = `<!DOCTYPE html>
           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200/60'
           : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/60';
         const dotClass = isConfirmed ? 'bg-emerald-500' : 'bg-blue-500';
-        const label = isConfirmed ? 'Confirmed' : 'Completed';
+        const label = isConfirmed ? 'Confirmed' : 'Needs review';
 
         return \`
           <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
@@ -448,8 +432,8 @@ var HTML_CONTENT = `<!DOCTYPE html>
         const res = await fetch('/api/leads?t=' + Date.now());
         if (res.ok) {
           const json = await res.json();
-          if (json && json.data && Array.isArray(json.data) && json.data.length > 0) {
-            currentRecords = json.data;
+          if (json && json.data && Array.isArray(json.data)) {
+            currentRecords = activeAppointments(json.data);
             localStorage.setItem('leadcubator_clean_table', JSON.stringify(currentRecords));
             populateDistrictsDropdown();
             renderTable();
@@ -524,11 +508,12 @@ var worker_default = {
           lastSheetCheck = now;
           await syncWithGoogleSheet();
         }
+        const activeAppointments = memoryLeads.filter(isActiveAppointment);
         return new Response(JSON.stringify({
           success: true,
-          count: memoryLeads.length,
+          count: activeAppointments.length,
           sheetId: SHEET_ID,
-          data: memoryLeads
+          data: activeAppointments
         }), {
           headers: {
             "Content-Type": "application/json",
@@ -571,8 +556,7 @@ var worker_default = {
             const apptTime = String(cols[5] || "\u2014");
             const district = String(cols[6] || "School District");
             const total = String(cols[7] || "\u2014");
-            const isUpcoming = apptDate.startsWith("10/") && !["10/01", "10/02", "10/03", "10/04", "10/05", "10/06", "10/07", "10/08", "10/09", "10/10"].some((d) => apptDate.startsWith(d));
-            const status = isUpcoming ? "confirmed" : "completed";
+            const status = String(cols[8] || "").trim().toLowerCase() || "unknown";
             parsed.push({ date, name, email, phone, apptDate, apptTime, district, total, status });
           }
           if (parsed.length > 0) {
