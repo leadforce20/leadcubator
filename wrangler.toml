@@ -1,0 +1,7 @@
+name = "leadcubator-booking-worker"
+main = "src/worker.js"
+compatibility_date = "2024-09-23"
+
+[vars]
+ENVIRONMENT = "production"
+SHEET_ID = "1v7q69K_hxSbpJ-XZOkpn5u6c2zbhyBL_S2Zbm3fThLQ"
